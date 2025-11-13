@@ -506,6 +506,11 @@ main {
 
 .about-text p { margin-bottom: 15px; }
 
+.about-text strong {
+  font-weight: var(--fw-600);
+  color: var(--white-1);
+}
+
 
 
 /**
