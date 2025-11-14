@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio - PDF Viewer</title>
+
+  <!--
+    - favicon
+  -->
+  <link rel="shortcut icon" href="./assets/images/logo.ico" type="image/x-icon">
+
+  <!--
+    - custom css link
+  -->
+  <link rel="stylesheet" href="./assets/css/style.css">
+  <style>
+    /* Portfolio Viewer Specific Styles */
+    .portfolio-viewer-container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: var(--eerie-black-2);
+      min-height: 100vh;
+    }
+
+    .portfolio-header {
+      text-align: center;
+      margin-bottom: 40px;
+      padding: 20px;
+    }
+
+    .portfolio-header h1 {
+      color: var(--white-2);
+      font-size: var(--fs-1);
+      margin-bottom: 10px;
+    }
+
+    .portfolio-header p {
+      color: var(--light-gray);
+      font-size: var(--fs-6);
+    }
+
+    .pdf-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .pdf-item {
+      background: var(--border-gradient-onyx);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow-2);
+      cursor: pointer;
+      transition: var(--transition-1);
+      position: relative;
+      z-index: 1;
+    }
+
+    .pdf-item::before {
+      content: "";
+      position: absolute;
+      inset: 1px;
+      background: var(--bg-gradient-jet);
+      border-radius: inherit;
+      z-index: -1;
+    }
+
+    .pdf-item:hover {
+      transform: translateY(-5px);
+      box-shadow: var(--shadow-3);
+    }
+
+    .pdf-icon {
+      width: 60px;
+      height: 60px;
+      background: var(--orange-yellow-crayola);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 15px;
+      font-size: 30px;
+      color: var(--smoky-black);
+    }
+
+    .pdf-title {
+      color: var(--white-2);
+      font-size: var(--fs-5);
+      font-weight: var(--fw-500);
+      text-align: center;
+      margin-bottom: 10px;
+    }
+
+    .pdf-description {
+      color: var(--light-gray);
+      font-size: var(--fs-7);
+      text-align: center;
+    }
+
+    .pdf-viewer-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.95);
+      z-index: 1000;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .pdf-viewer-modal.active {
+      display: flex;
+    }
+
+    .pdf-viewer-container {
+      width: 100%;
+      max-width: 1200px;
+      height: 90vh;
+      background: var(--eerie-black-2);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    .pdf-viewer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid var(--jet);
+    }
+
+    .pdf-viewer-title {
+      color: var(--white-2);
+      font-size: var(--fs-4);
+      font-weight: var(--fw-500);
+    }
+
+    .pdf-viewer-close {
+      background: var(--onyx);
+      color: var(--white-2);
+      border: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      transition: var(--transition-1);
+    }
+
+    .pdf-viewer-close:hover {
+      background: var(--bittersweet-shimmer);
+    }
+
+    .pdf-viewer-iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      border-radius: 8px;
+      background: var(--white-1);
+    }
+
+    .back-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--orange-yellow-crayola);
+      text-decoration: none;
+      font-size: var(--fs-6);
+      margin-bottom: 30px;
+      transition: var(--transition-1);
+    }
+
+    .back-button:hover {
+      color: var(--white-2);
+    }
+
+    @media (max-width: 768px) {
+      .pdf-list {
+        grid-template-columns: 1fr;
+      }
+
+      .pdf-viewer-container {
+        height: 95vh;
+        padding: 15px;
+      }
+    }
+  </style>
+
+  <!--
+    - google font link
+  -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+  <div class="portfolio-viewer-container">
+    <a href="index.html" class="back-button">
+      <ion-icon name="arrow-back-outline"></ion-icon>
+      <span>Back to Portfolio</span>
+    </a>
+
+    <div class="portfolio-header">
+      <h1>My Portfolio</h1>
+      <p>Click on any portfolio to view</p>
+    </div>
+
+    <div class="pdf-list" id="pdfList">
+      <!-- PDF items will be dynamically loaded here -->
+      <!-- Example structure:
+      <div class="pdf-item" data-pdf-url="YOUR_S3_PDF_URL">
+        <div class="pdf-icon">
+          <ion-icon name="document-text-outline"></ion-icon>
+        </div>
+        <h3 class="pdf-title">Portfolio Name</h3>
+        <p class="pdf-description">Description of the portfolio</p>
+      </div>
+      -->
+    </div>
+  </div>
+
+  <!-- PDF Viewer Modal -->
+  <div class="pdf-viewer-modal" id="pdfViewerModal">
+    <div class="pdf-viewer-container">
+      <div class="pdf-viewer-header">
+        <h2 class="pdf-viewer-title" id="pdfViewerTitle">Portfolio</h2>
+        <button class="pdf-viewer-close" id="pdfViewerClose">
+          <ion-icon name="close-outline"></ion-icon>
+        </button>
+      </div>
+      <iframe class="pdf-viewer-iframe" id="pdfViewerIframe" src=""></iframe>
+    </div>
+  </div>
+
+  <!--
+    - custom js link
+  -->
+  <script src="./assets/js/portfolio-viewer.js"></script>
+
+  <!--
+    - ionicon link
+  -->
+  <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
+  <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+
+</body>
+
+</html>
+
