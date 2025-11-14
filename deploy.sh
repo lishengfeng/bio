@@ -4,7 +4,7 @@
 # Make sure AWS CLI is configured: aws configure
 # 
 # Usage:
-#   ./deploy.sh                    # Uses default AWS profile
+#   ./deploy.sh                    # Uses 'personal' AWS profile (default)
 #   ./deploy.sh bio-portfolio     # Uses 'bio-portfolio' profile
 #   AWS_PROFILE=bio-portfolio ./deploy.sh  # Uses environment variable
 
@@ -12,14 +12,32 @@
 BUCKET_NAME="shaneli-bio-frontend"
 CLOUDFRONT_DISTRIBUTION_ID=""  # Add your CloudFront distribution ID here after creating it
 
-# Use profile from argument or environment variable, or default
-AWS_PROFILE=${1:-${AWS_PROFILE:-default}}
+# Use profile from argument or environment variable, or default to 'personal'
+AWS_PROFILE=${1:-${AWS_PROFILE:-personal}}
 
 echo "🚀 Starting deployment to AWS S3..."
 echo "📋 Using AWS profile: $AWS_PROFILE"
 
 # Export profile for AWS CLI
 export AWS_PROFILE=$AWS_PROFILE
+
+# Auto-detect CloudFront distribution if not set (looks for distribution with bio.shaneli.click domain)
+if [ -z "$CLOUDFRONT_DISTRIBUTION_ID" ]; then
+  echo "🔍 CloudFront distribution ID not set. Attempting to auto-detect..."
+  DIST_ID=$(aws cloudfront list-distributions \
+    --query "DistributionList.Items[?Aliases.Items[?contains(@, 'bio.shaneli.click')]].Id" \
+    --output text \
+    2>/dev/null | head -n1)
+  
+  if [ ! -z "$DIST_ID" ] && [ "$DIST_ID" != "None" ]; then
+    CLOUDFRONT_DISTRIBUTION_ID="$DIST_ID"
+    echo "✅ Found CloudFront distribution: $CLOUDFRONT_DISTRIBUTION_ID"
+  else
+    echo "⚠️  Could not auto-detect CloudFront distribution."
+    echo "   Please set CLOUDFRONT_DISTRIBUTION_ID in deploy.sh or run:"
+    echo "   aws cloudfront list-distributions --query 'DistributionList.Items[*].[Id,Aliases.Items[0]]' --output table"
+  fi
+fi
 
 # Sync files to S3
 echo "📤 Uploading files to S3 bucket: $BUCKET_NAME"
@@ -48,18 +66,30 @@ fi
 # Invalidate CloudFront cache if distribution ID is set
 if [ ! -z "$CLOUDFRONT_DISTRIBUTION_ID" ]; then
   echo "🔄 Invalidating CloudFront cache..."
-  aws cloudfront create-invalidation \
+  echo "   Distribution ID: $CLOUDFRONT_DISTRIBUTION_ID"
+  INVALIDATION_ID=$(aws cloudfront create-invalidation \
     --distribution-id $CLOUDFRONT_DISTRIBUTION_ID \
-    --paths "/*"
+    --paths "/*" \
+    --query 'Invalidation.Id' \
+    --output text 2>/dev/null)
   
-  if [ $? -eq 0 ]; then
+  if [ $? -eq 0 ] && [ ! -z "$INVALIDATION_ID" ]; then
     echo "✅ CloudFront cache invalidation initiated!"
+    echo "   Invalidation ID: $INVALIDATION_ID"
+    echo "   Cache will be cleared in a few minutes..."
   else
-    echo "⚠️  CloudFront invalidation failed (distribution may not be set up yet)"
+    echo "❌ CloudFront invalidation failed!"
+    echo "   Please check:"
+    echo "   1. Distribution ID is correct: $CLOUDFRONT_DISTRIBUTION_ID"
+    echo "   2. AWS credentials have CloudFront permissions"
+    echo "   3. Run manually: aws cloudfront create-invalidation --distribution-id $CLOUDFRONT_DISTRIBUTION_ID --paths '/*'"
   fi
 else
-  echo "ℹ️  CloudFront distribution ID not set. Skipping cache invalidation."
-  echo "   Add your CloudFront distribution ID to deploy.sh after creating the distribution."
+  echo "⚠️  CloudFront distribution ID not set. Skipping cache invalidation."
+  echo "   Your changes may not appear immediately due to CloudFront caching."
+  echo "   To fix this:"
+  echo "   1. Find your distribution ID: aws cloudfront list-distributions --query 'DistributionList.Items[*].[Id,Aliases.Items[0]]' --output table"
+  echo "   2. Add it to CLOUDFRONT_DISTRIBUTION_ID in deploy.sh"
 fi
 
 echo ""
