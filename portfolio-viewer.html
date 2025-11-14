@@ -142,13 +142,20 @@
       border-bottom: 1px solid var(--jet);
     }
 
+    .pdf-viewer-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
     .pdf-viewer-title {
       color: var(--white-2);
       font-size: var(--fs-4);
       font-weight: var(--fw-500);
     }
 
-    .pdf-viewer-close {
+    .pdf-viewer-close,
+    .pdf-viewer-fullscreen {
       background: var(--onyx);
       color: var(--white-2);
       border: none;
@@ -163,8 +170,17 @@
       transition: var(--transition-1);
     }
 
-    .pdf-viewer-close:hover {
+    .pdf-viewer-close:hover,
+    .pdf-viewer-fullscreen:hover {
       background: var(--bittersweet-shimmer);
+    }
+
+    .pdf-viewer-container:fullscreen {
+      width: 100vw;
+      height: 100vh;
+      max-width: 100vw;
+      border-radius: 0;
+      padding: 20px;
     }
 
     .pdf-viewer-iframe {
@@ -242,9 +258,14 @@
     <div class="pdf-viewer-container">
       <div class="pdf-viewer-header">
         <h2 class="pdf-viewer-title" id="pdfViewerTitle">Portfolio</h2>
-        <button class="pdf-viewer-close" id="pdfViewerClose">
-          <ion-icon name="close-outline"></ion-icon>
-        </button>
+        <div class="pdf-viewer-actions">
+          <button class="pdf-viewer-fullscreen" id="pdfViewerFullscreen" title="Toggle Fullscreen (F)">
+            <ion-icon name="expand-outline"></ion-icon>
+          </button>
+          <button class="pdf-viewer-close" id="pdfViewerClose" title="Close (Esc)">
+            <ion-icon name="close-outline"></ion-icon>
+          </button>
+        </div>
       </div>
       <iframe class="pdf-viewer-iframe" id="pdfViewerIframe" src=""></iframe>
     </div>

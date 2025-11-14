@@ -1,20 +1,27 @@
 'use strict';
 
 /**
- * Portfolio PDF Viewer
+ * Portfolio Viewer
  * 
- * This script handles displaying PDF portfolios from local files or S3.
+ * This script handles displaying PDF and PowerPoint portfolios from local files or S3.
  * 
- * To add your PDFs:
+ * Supported file types:
+ * - PDF files (.pdf) - Direct iframe display
+ * - PowerPoint files (.ppt, .pptx) - Microsoft Office Online Viewer
  * 
- * OPTION 1: Local PDFs (Recommended for simplicity)
- * 1. Place your PDF files in the assets/pdfs/ directory
+ * To add your portfolios:
+ * 
+ * OPTION 1: Local files (Recommended for simplicity)
+ * 1. Place your files in the assets/pdfs/ directory
  * 2. Update the PDF_LIST array below with relative paths
  * 
- * OPTION 2: S3 PDFs
- * 1. Upload your PDF files to an S3 bucket
+ * OPTION 2: S3 files
+ * 1. Upload your files to an S3 bucket
  * 2. Make the bucket/objects publicly accessible OR use signed URLs
  * 3. Update the PDF_LIST array below with your S3 URLs
+ * 
+ * Note: For PPT files, the file must be publicly accessible (S3 public URL) 
+ * for Microsoft Office Online Viewer to work.
  */
 
 // ============================================
@@ -50,6 +57,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const pdfViewerIframe = document.getElementById('pdfViewerIframe');
   const pdfViewerTitle = document.getElementById('pdfViewerTitle');
   const pdfViewerClose = document.getElementById('pdfViewerClose');
+  const pdfViewerFullscreen = document.getElementById('pdfViewerFullscreen');
 
   // Render PDF list
   if (PDF_LIST.length === 0) {
@@ -59,8 +67,9 @@ document.addEventListener('DOMContentLoaded', function() {
         <h3 style="color: var(--white-2); margin-bottom: 10px;">No Portfolios Configured</h3>
         <p>Please add your PDF portfolios to the PDF_LIST in portfolio-viewer.js</p>
         <p style="margin-top: 10px; font-size: var(--fs-7); color: var(--light-gray-70);">
-          <strong>Local PDFs:</strong> Place PDFs in assets/pdfs/ and use paths like "./assets/pdfs/your-file.pdf"<br>
-          <strong>S3 PDFs:</strong> See S3_SETUP.md for instructions on using AWS S3
+          <strong>Local files:</strong> Place PDFs/PPTs in assets/pdfs/ and use paths like "./assets/pdfs/your-file.pdf"<br>
+          <strong>Note:</strong> PPT files need to be publicly accessible (use S3 URLs) for Microsoft Office Viewer to work<br>
+          <strong>S3 files:</strong> Use full S3 URLs for both PDFs and PPTs
         </p>
       </div>
     `;
@@ -74,9 +83,13 @@ document.addEventListener('DOMContentLoaded', function() {
     pdfItem.setAttribute('data-pdf-url', pdf.url);
     pdfItem.setAttribute('data-pdf-title', pdf.title);
     
+    // Determine icon based on file type
+    const fileType = getFileType(pdf.url);
+    const iconName = fileType === 'ppt' ? 'document-outline' : 'document-text-outline';
+    
     pdfItem.innerHTML = `
       <div class="pdf-icon">
-        <ion-icon name="document-text-outline"></ion-icon>
+        <ion-icon name="${iconName}"></ion-icon>
       </div>
       <h3 class="pdf-title">${pdf.title}</h3>
       <p class="pdf-description">${pdf.description || ''}</p>
@@ -95,6 +108,21 @@ document.addEventListener('DOMContentLoaded', function() {
     closePDFViewer();
   });
 
+  // Toggle fullscreen when fullscreen button is clicked
+  pdfViewerFullscreen.addEventListener('click', function() {
+    toggleFullscreen();
+  });
+
+  // Update fullscreen icon when entering/exiting fullscreen
+  document.addEventListener('fullscreenchange', function() {
+    const icon = pdfViewerFullscreen.querySelector('ion-icon');
+    if (document.fullscreenElement) {
+      icon.setAttribute('name', 'contract-outline');
+    } else {
+      icon.setAttribute('name', 'expand-outline');
+    }
+  });
+
   // Close modal when clicking outside the viewer
   pdfViewerModal.addEventListener('click', function(e) {
     if (e.target === pdfViewerModal) {
@@ -107,14 +135,72 @@ document.addEventListener('DOMContentLoaded', function() {
     if (e.key === 'Escape' && pdfViewerModal.classList.contains('active')) {
       closePDFViewer();
     }
+    // Fullscreen toggle with F key
+    if (e.key === 'f' || e.key === 'F') {
+      if (pdfViewerModal.classList.contains('active')) {
+        toggleFullscreen();
+      }
+    }
   });
 
   /**
-   * Open PDF viewer modal
+   * Toggle fullscreen mode
+   */
+  function toggleFullscreen() {
+    const container = document.querySelector('.pdf-viewer-container');
+    if (!document.fullscreenElement) {
+      container.requestFullscreen().catch(err => {
+        console.log('Error attempting to enable fullscreen:', err);
+        // Fallback: try webkit prefix for Safari
+        if (container.webkitRequestFullscreen) {
+          container.webkitRequestFullscreen();
+        }
+      });
+    } else {
+      document.exitFullscreen().catch(() => {
+        // Fallback for Safari
+        if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      });
+    }
+  }
+
+  // Helper function to get file type (needs to be accessible)
+  function getFileType(url) {
+    const extension = url.split('.').pop().toLowerCase();
+    if (extension === 'pdf') return 'pdf';
+    if (extension === 'ppt' || extension === 'pptx') return 'ppt';
+    return 'pdf';
+  }
+
+  /**
+   * Get viewer URL based on file type
+   */
+  function getViewerUrl(url, fileType) {
+    if (fileType === 'ppt') {
+      // Microsoft Office Online Viewer requires publicly accessible URL
+      // Convert relative URLs to absolute URLs for local files
+      let absoluteUrl = url;
+      if (url.startsWith('./') || url.startsWith('../')) {
+        // Convert relative URL to absolute URL
+        absoluteUrl = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/') + url.replace(/^\.\//, '');
+      }
+      const encodedUrl = encodeURIComponent(absoluteUrl);
+      return `https://view.officeapps.live.com/op/embed.aspx?src=${encodedUrl}`;
+    }
+    return url; // PDF files can be loaded directly
+  }
+
+  /**
+   * Open portfolio viewer modal (supports PDF and PPT)
    */
   function openPDFViewer(url, title) {
     pdfViewerTitle.textContent = title;
-    pdfViewerIframe.src = url;
+    const fileType = getFileType(url);
+    const viewerUrl = getViewerUrl(url, fileType);
+    
+    pdfViewerIframe.src = viewerUrl;
     pdfViewerModal.classList.add('active');
     document.body.style.overflow = 'hidden'; // Prevent background scrolling
   }
